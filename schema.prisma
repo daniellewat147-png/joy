@@ -1,0 +1,452 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model School {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  subdomain   String   @unique
+  address     String?
+  phone       String?
+  email       String?
+  website     String?
+  logo        String?
+  themeColor  String   @default("#2563eb")
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  users       User[]
+  students    Student[]
+  teachers    Teacher[]
+  classes     Class[]
+  subjects    Subject[]
+  fees        FeeStructure[]
+  payments    Payment[]
+  attendance  Attendance[]
+  library     LibraryBook[]
+  inventory   InventoryItem[]
+  timetables  Timetable[]
+  announcements Announcement[]
+
+  @@map("schools")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  schoolId      String
+  email         String
+  password      String
+  role          UserRole
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  isActive      Boolean   @default(true)
+  emailVerified Boolean   @default(false)
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret String?
+  lastLogin     DateTime?
+  loginAttempts Int       @default(0)
+  lockoutUntil  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  school        School    @relation(fields: [schoolId], references: [id])
+  sessions      Session[]
+  otpCodes      OTPCode[]
+  announcements Announcement[]
+  messagesSent  Message[] @relation("SentMessages")
+  messagesReceived Message[] @relation("ReceivedMessages")
+
+  @@unique([schoolId, email])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model OTPCode {
+  id        String   @id @default(uuid())
+  userId    String
+  code      String
+  type      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, code])
+  @@map("otp_codes")
+}
+
+model Student {
+  id              String   @id @default(uuid())
+  schoolId        String
+  studentId       String
+  firstName       String
+  lastName        String
+  dateOfBirth     DateTime?
+  gender          String?
+  address         String?
+  phone           String?
+  email           String?
+  parentName      String?
+  parentPhone     String?
+  parentEmail     String?
+  emergencyContact String?
+  bloodGroup      String?
+  allergies       String?
+  photo           String?
+  documents       Json?
+  status          String   @default("active")
+  enrolledAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  school          School   @relation(fields: [schoolId], references: [id])
+  enrollments     Enrollment[]
+  marks           Mark[]
+  attendance      Attendance[]
+  libraryLoans    LibraryLoan[]
+  payments        Payment[]
+
+  @@unique([schoolId, studentId])
+  @@map("students")
+}
+
+model Teacher {
+  id          String   @id @default(uuid())
+  schoolId    String
+  employeeId  String
+  firstName   String
+  lastName    String
+  dateOfBirth DateTime?
+  gender      String?
+  address     String?
+  phone       String?
+  email       String?
+  qualification String?
+  department  String?
+  joinDate    DateTime @default(now())
+  salary      Decimal? @db.Decimal(10, 2)
+  photo       String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  school      School   @relation(fields: [schoolId], references: [id])
+  classes     Class[]
+  subjects    Subject[]
+  attendance  Attendance[]
+  timetables  Timetable[]
+
+  @@unique([schoolId, employeeId])
+  @@map("teachers")
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  schoolId    String
+  name        String
+  level       String
+  section     String?
+  classTeacherId String?
+  roomNumber  String?
+  capacity    Int?
+  academicYear String
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  school      School   @relation(fields: [schoolId], references: [id])
+  classTeacher Teacher? @relation(fields: [classTeacherId], references: [id])
+  enrollments Enrollment[]
+  subjects    ClassSubject[]
+  timetables  Timetable[]
+
+  @@unique([schoolId, name, academicYear])
+  @@map("classes")
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  schoolId    String
+  code        String
+  name        String
+  description String?
+  coefficient Int      @default(1)
+  teacherId   String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  school      School   @relation(fields: [schoolId], references: [id])
+  teacher     Teacher? @relation(fields: [teacherId], references: [id])
+  classes     ClassSubject[]
+  marks       Mark[]
+  timetables  Timetable[]
+
+  @@unique([schoolId, code])
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id        String @id @default(uuid())
+  classId   String
+  subjectId String
+
+  class     Class   @relation(fields: [classId], references: [id])
+  subject   Subject @relation(fields: [subjectId], references: [id])
+
+  @@unique([classId, subjectId])
+  @@map("class_subjects")
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  studentId String
+  classId   String
+  academicYear String
+  term      String
+  status    String   @default("active")
+  enrolledAt DateTime @default(now())
+
+  student   Student  @relation(fields: [studentId], references: [id])
+  class     Class    @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, academicYear, term])
+  @@map("enrollments")
+}
+
+model Mark {
+  id          String   @id @default(uuid())
+  studentId   String
+  subjectId   String
+  classId     String
+  academicYear String
+  term        String
+  sequence    String
+  caMark      Decimal? @db.Decimal(5, 2)
+  examMark    Decimal? @db.Decimal(5, 2)
+  totalMark   Decimal? @db.Decimal(5, 2)
+  grade       String?
+  remark      String?
+  teacherId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student     Student  @relation(fields: [studentId], references: [id])
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+
+  @@unique([studentId, subjectId, academicYear, term, sequence])
+  @@map("marks")
+}
+
+model FeeStructure {
+  id          String   @id @default(uuid())
+  schoolId    String
+  classId     String?
+  name        String
+  amount      Decimal  @db.Decimal(10, 2)
+  frequency   String
+  academicYear String
+  dueDate     DateTime?
+  description String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id])
+  payments    Payment[]
+
+  @@map("fee_structures")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  schoolId      String
+  studentId     String?
+  feeStructureId String?
+  amount        Decimal  @db.Decimal(10, 2)
+  paymentMethod String
+  transactionId String?
+  status        String   @default("pending")
+  paidAt        DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  school        School   @relation(fields: [schoolId], references: [id])
+  student       Student? @relation(fields: [studentId], references: [id])
+  feeStructure  FeeStructure? @relation(fields: [feeStructureId], references: [id])
+
+  @@map("payments")
+}
+
+model Attendance {
+  id          String   @id @default(uuid())
+  schoolId    String
+  studentId   String?
+  teacherId   String?
+  classId     String?
+  date        DateTime
+  status      String
+  reason      String?
+  markedBy    String
+  createdAt   DateTime @default(now())
+
+  school      School   @relation(fields: [schoolId], references: [id])
+  student     Student? @relation(fields: [studentId], references: [id])
+  teacher     Teacher? @relation(fields: [teacherId], references: [id])
+
+  @@unique([schoolId, studentId, date])
+  @@map("attendance")
+}
+
+model LibraryBook {
+  id          String   @id @default(uuid())
+  schoolId    String
+  isbn        String?
+  title       String
+  author      String
+  publisher   String?
+  category    String?
+  quantity    Int      @default(1)
+  available   Int      @default(1)
+  location    String?
+  status      String   @default("available")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id])
+  loans       LibraryLoan[]
+
+  @@map("library_books")
+}
+
+model LibraryLoan {
+  id          String   @id @default(uuid())
+  bookId      String
+  studentId   String
+  borrowedAt  DateTime @default(now())
+  dueDate     DateTime
+  returnedAt  DateTime?
+  fineAmount  Decimal? @db.Decimal(10, 2)
+  status      String   @default("borrowed")
+
+  book        LibraryBook @relation(fields: [bookId], references: [id])
+  student     Student     @relation(fields: [studentId], references: [id])
+
+  @@map("library_loans")
+}
+
+model InventoryItem {
+  id          String   @id @default(uuid())
+  schoolId    String
+  name        String
+  category    String
+  description String?
+  quantity    Int      @default(0)
+  unitPrice   Decimal? @db.Decimal(10, 2)
+  supplier    String?
+  purchaseDate DateTime?
+  warrantyExpiry DateTime?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id])
+
+  @@map("inventory_items")
+}
+
+model Timetable {
+  id          String   @id @default(uuid())
+  schoolId    String
+  classId     String
+  subjectId   String
+  teacherId   String
+  dayOfWeek   Int
+  startTime   String
+  endTime     String
+  roomNumber  String?
+  academicYear String
+  term        String
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id])
+  class       Class    @relation(fields: [classId], references: [id])
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  teacher     Teacher  @relation(fields: [teacherId], references: [id])
+
+  @@map("timetables")
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  schoolId    String
+  title       String
+  content     String
+  type        String
+  targetRoles String?
+  createdBy   String
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School   @relation(fields: [schoolId], references: [id])
+  creator     User     @relation(fields: [createdBy], references: [id])
+
+  @@map("announcements")
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  senderId    String
+  receiverId  String
+  subject     String
+  content     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  @@map("messages")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  SCHOOL_ADMIN
+  TEACHER
+  ACCOUNTANT
+  STUDENT
+  PARENT
+}

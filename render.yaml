@@ -1,0 +1,60 @@
+services:
+  # Backend API Service
+  - type: web
+    name: encryptille-backend
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: encryptille-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRY
+        value: 15m
+      - key: JWT_REFRESH_EXPIRY
+        value: 7d
+      - key: FRONTEND_URL
+        value: https://nfuhe2x726bvm.ok.kimi.link
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: 587
+      - key: EMAIL_USER
+        value: daniellewat147@gmail.com
+      - key: BCRYPT_ROUNDS
+        value: "12"
+      - key: MAX_LOGIN_ATTEMPTS
+        value: "5"
+      - key: LOCKOUT_TIME_MINUTES
+        value: "15"
+    healthCheckPath: /health
+
+  # Frontend Static Site
+  - type: static
+    name: encryptille-frontend
+    plan: free
+    buildCommand: cd app && npm install && npm run build
+    staticPublishPath: ./app/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://encryptille-backend.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://encryptille-backend.onrender.com/api/*
+
+databases:
+  - name: encryptille-db
+    plan: free
+    databaseName: encryptille
+    user: encryptille
